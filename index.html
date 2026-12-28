@@ -126,7 +126,7 @@ function drawBoard(){
   const add=(x,y,cls)=>{const el=document.createElement('div');el.className='cell '+cls;el.style.gridColumn=(x+1);el.style.gridRow=(y+1);b.append(el);cells.set(x+','+y,el);return el};
   const homes=[['red',0,0],['green',9,0],['blue',0,9],['yellow',9,9]];
   homes.forEach(([color,x,y])=>{const h=document.createElement('div');h.className='home '+color;h.style.gridColumn=(x+1)+'/span 6';h.style.gridRow=(y+1)+'/span 6';const inner=document.createElement('div');inner.className='home-inner';for(let i=0;i<4;i++){const n=document.createElement('i');n.className='nest';inner.append(n)}h.append(inner);b.append(h)});
-  path.forEach(([x,y],i)=>{const startClass=({48:' start-red',9:' start-green',22:' start-blue',35:' start-yellow'})[i]||'';const starClass=[4,17,30,43].includes(i)?' safe-star':'';add(x,y,'track'+([48,9,35,22,4,17,30,43].includes(i)?' safe':'')+startClass+starClass)});
+  path.forEach(([x,y],i)=>{const startClass=({48:' start-green',9:' start-red',22:' start-blue',35:' start-yellow'})[i]||'';const starClass=[4,17,30,43].includes(i)?' safe-star':'';add(x,y,'track'+([48,9,35,22,4,17,30,43].includes(i)?' safe':'')+startClass+starClass)});
   for(let i=0;i<6;i++){add(7,1+i,'lane-green');add(1+i,7,'lane-red');add(7,8+i,'lane-blue');add(8+i,7,'lane-yellow')}
   const center=document.createElement('div');center.className='cell center';b.append(center);
   const layer=document.createElement('div');layer.className='token-layer';layer.id='tokenLayer';b.append(layer);
