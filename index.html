@@ -54,28 +54,47 @@ const rpc=async(name,args)=>{const {data,error}=await db.rpc(name,args);if(error
 async function playOnline(){if(busy)return;busy=true;$('playBtn').disabled=true;setStatus('Finding an available public match…');try{const match=await rpc('ludo_quick_match',{p_player_id:playerId,p_name:safeName()});room=match.code;state=match.state;await enter()}catch(e){setStatus(e.message||'Could not find a match','error');$('playBtn').disabled=false}finally{busy=false}}
 async function enter(){ $('lobby').classList.add('hidden');$('game').classList.remove('hidden');render();if(channel)await db.removeChannel(channel);channel=db.channel('ludo-'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},payload=>{applyIncomingState(payload.new.state)}).on('postgres_changes',{event:'DELETE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},()=>{alert('This room was closed.');location.reload()}).subscribe();const {data,error}=await db.from('ludo_rooms').select('state').eq('code',room).maybeSingle();if(!error&&data){state=data.state;render()}}
 function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
-async function applyIncomingState(next){
+let incomingQueue=Promise.resolve();
+function applyIncomingState(next){
+ if(!next)return Promise.resolve();
+ const snapshot=JSON.parse(JSON.stringify(next));
+ incomingQueue=incomingQueue.then(()=>animateIncomingState(snapshot)).catch(err=>{console.error('Animation queue:',err);state=snapshot;render()});
+ return incomingQueue;
+}
+async function animateIncomingState(next){
  if(!next)return;
- const prev=state;
- if(prev&&next.tokens&&prev.tokens){
-  let changed=null;
-  for(const p of (next.players||[])){
-   const pos=Number(p.pos),before=prev.tokens?.[pos],after=next.tokens?.[pos];
-   if(!before||!after)continue;
-   for(let i=0;i<Math.min(before.length,after.length);i++){
-    const a=Number(before[i]?.progress),z=Number(after[i]?.progress);
-    if(Number.isFinite(a)&&Number.isFinite(z)&&z>a&&z<=57){changed={pos,i,from:a,to:z};break}
-   }
-   if(changed)break;
+ const prev=state?JSON.parse(JSON.stringify(state)):null;
+ if(!prev||!prev.tokens||!next.tokens){state=next;render();return}
+ const moves=[],captures=[];
+ for(const p of (next.players||[])){
+  const pos=Number(p.pos),before=prev.tokens?.[pos]||[],after=next.tokens?.[pos]||[];
+  for(let i=0;i<Math.min(before.length,after.length);i++){
+   const from=Number(before[i]?.progress),to=Number(after[i]?.progress);
+   if(!Number.isFinite(from)||!Number.isFinite(to)||from===to)continue;
+   if(to>from&&to<=57&&to-from<=6)moves.push({pos,i,from,to});
+   else if(to===-1&&from>=0)captures.push({pos,i});
   }
-  if(changed&&changed.to-changed.from<=6){
-   const visual=JSON.parse(JSON.stringify(next));
-   for(let step=changed.from+1;step<=changed.to;step++){
-    visual.tokens[changed.pos][changed.i].progress=step;
-    state=visual;render();
+ }
+ if(!moves.length&&!captures.length){state=next;render();return}
+ const visual=JSON.parse(JSON.stringify(prev));state=visual;render();
+ for(const m of moves){
+  if(m.from===-1){
+   visual.tokens[m.pos][m.i].progress=0;state=visual;render();
+   let node=tokenNodes.get(m.pos+'-'+m.i);if(node)node.classList.add('pop');
+   await wait(320);node=tokenNodes.get(m.pos+'-'+m.i);if(node)node.classList.remove('pop');
+  }else{
+   for(let step=m.from+1;step<=m.to;step++){
+    visual.tokens[m.pos][m.i].progress=step;state=visual;render();
     await wait(105);
    }
   }
+  if(m.to===57){const node=tokenNodes.get(m.pos+'-'+m.i);if(node){node.classList.add('home-glow');await wait(450);node.classList.remove('home-glow')}}
+ }
+ for(const c of captures){
+  let node=tokenNodes.get(c.pos+'-'+c.i);
+  if(node){node.classList.add('captured');await wait(450);node.classList.remove('captured')}
+  visual.tokens[c.pos][c.i].progress=-1;state=visual;render();
+  node=tokenNodes.get(c.pos+'-'+c.i);if(node){node.classList.add('pop');await wait(260);node.classList.remove('pop')}
  }
  state=next;render();
 }
