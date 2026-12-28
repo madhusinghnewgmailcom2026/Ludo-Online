@@ -132,7 +132,7 @@ function drawBoard(){
     const yard=[[2,2],[11,2],[11,11],[2,11]][pos],off=[[0,0],[1,0],[0,1],[1,1]][i];
     xy=[yard[0]+off[0],yard[1]+off[1]];
    }else if(Number(t.progress)<=51){xy=path[(start+Number(t.progress))%52]}
-   else{const step=Number(t.progress)-51;xy=pos===0?[7,7-step]:pos===1?[7+step,7]:pos===2?[7,7+step]:[7-step,7]}
+   else{const step=Number(t.progress)-51;xy=pos===0?[step,7]:pos===1?[7,step]:pos===2?[14-step,7]:[7,14-step]}
    let el=tokenNodes.get(key);
    if(!el){el=document.createElement('button');el.type='button';el.className='token '+p.color;el.dataset.token=key;tokenNodes.set(key,el);layer.append(el)}
    el.className='token '+p.color+(p.id===playerId&&state.current_player_id===playerId&&state.phase==='await_move'&&state.legal_moves?.includes(i)?' movable':'');
