@@ -52,9 +52,35 @@ const setStatus=(msg,type='')=>{$('status').textContent=msg;$('status').classNam
 const safeName=()=>($('playerName').value.trim().replace(/[<>]/g,'').slice(0,18)||'Player');
 const rpc=async(name,args)=>{const {data,error}=await db.rpc(name,args);if(error)throw error;return data};
 async function playOnline(){if(busy)return;busy=true;$('playBtn').disabled=true;setStatus('Finding an available public match…');try{const match=await rpc('ludo_quick_match',{p_player_id:playerId,p_name:safeName()});room=match.code;state=match.state;await enter()}catch(e){setStatus(e.message||'Could not find a match','error');$('playBtn').disabled=false}finally{busy=false}}
-async function enter(){ $('lobby').classList.add('hidden');$('game').classList.remove('hidden');render();if(channel)await db.removeChannel(channel);channel=db.channel('ludo-'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},payload=>{state=payload.new.state;render()}).on('postgres_changes',{event:'DELETE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},()=>{alert('This room was closed.');location.reload()}).subscribe();const {data,error}=await db.from('ludo_rooms').select('state').eq('code',room).maybeSingle();if(!error&&data){state=data.state;render()}}
+async function enter(){ $('lobby').classList.add('hidden');$('game').classList.remove('hidden');render();if(channel)await db.removeChannel(channel);channel=db.channel('ludo-'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},payload=>{applyIncomingState(payload.new.state)}).on('postgres_changes',{event:'DELETE',schema:'public',table:'ludo_rooms',filter:'code=eq.'+room},()=>{alert('This room was closed.');location.reload()}).subscribe();const {data,error}=await db.from('ludo_rooms').select('state').eq('code',room).maybeSingle();if(!error&&data){state=data.state;render()}}
+function wait(ms){return new Promise(resolve=>setTimeout(resolve,ms))}
+async function applyIncomingState(next){
+ if(!next)return;
+ const prev=state;
+ if(prev&&next.tokens&&prev.tokens){
+  let changed=null;
+  for(const p of (next.players||[])){
+   const pos=Number(p.pos),before=prev.tokens?.[pos],after=next.tokens?.[pos];
+   if(!before||!after)continue;
+   for(let i=0;i<Math.min(before.length,after.length);i++){
+    const a=Number(before[i]?.progress),z=Number(after[i]?.progress);
+    if(Number.isFinite(a)&&Number.isFinite(z)&&z>a&&z<=57){changed={pos,i,from:a,to:z};break}
+   }
+   if(changed)break;
+  }
+  if(changed&&changed.to-changed.from<=6){
+   const visual=JSON.parse(JSON.stringify(next));
+   for(let step=changed.from+1;step<=changed.to;step++){
+    visual.tokens[changed.pos][changed.i].progress=step;
+    state=visual;render();
+    await wait(105);
+   }
+  }
+ }
+ state=next;render();
+}
 function player(){return state?.players?.find(p=>p.id===playerId)}
-async function act(fn,args){if(busy)return;busy=true;try{state=await rpc(fn,args);render()}catch(e){$('gameMessage').textContent=e.message||'Action failed'}finally{busy=false}}
+async function act(fn,args){if(busy)return;busy=true;try{const next=await rpc(fn,args);await applyIncomingState(next)}catch(e){$('gameMessage').textContent=e.message||'Action failed'}finally{busy=false}}
 function start(){act('ludo_start_game',{p_code:room,p_player_id:playerId})}
 function roll(){if(!state||state.current_player_id!==playerId||state.phase!=='await_roll')return;let n=0;const timer=setInterval(()=>{$('die').textContent=diceFaces[Math.floor(Math.random()*6)];if(++n>9){clearInterval(timer);act('ludo_roll_dice',{p_code:room,p_player_id:playerId}).then(()=>{$('die').textContent=diceFaces[Math.max(0,(state?.dice||state?.last_roll||1)-1)]})}},65)}
 function move(i){if(!state?.legal_moves?.includes(i)||state.current_player_id!==playerId)return;act('ludo_move_token',{p_code:room,p_player_id:playerId,p_token_idx:i})}
