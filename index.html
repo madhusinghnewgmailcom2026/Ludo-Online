@@ -55,7 +55,7 @@ async function playOnline(){if(busy)return;busy=true;$('playBtn').disabled=true;
 async function playAI(){
  if(busy)return;busy=true;$('playBtn').disabled=true;$('aiBtn').disabled=true;
  setStatus('Starting a match against AI…');
- try{const match=await rpc('ludo_create_ai_match',{p_player_id:playerId,p_name:safeName()});room=match.code;state=match;await enter()}
+ try{const match=await rpc('ludo_create_ai_match',{p_player_id:playerId,p_name:safeName()});room=match.code;state=match.state;await enter()}
  catch(e){setStatus(e.message||'Could not start AI match','error');$('playBtn').disabled=false;$('aiBtn').disabled=false}
  finally{busy=false}
 }
