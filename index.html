@@ -130,10 +130,10 @@ function chooseBotMove(){
   if(from<0)score+=250;
   score+=to*2;
   if(to<=51){
-   const target=(startsAI[pos]+to)%52;
+   const target=(startsAI[pos]-to+52)%52;
    if(!safe.includes(target)){
     for(const op of opps){const opPos=Number(op.pos);for(const ot of (state.tokens?.[opPos]||[])){
-     const p=Number(ot.progress);if(p>=0&&p<=51&&(startsAI[opPos]+p)%52===target)score+=900;
+     const p=Number(ot.progress);if(p>=0&&p<=51&&(startsAI[opPos]-p+52)%52===target)score+=900;
     }}
    }
    if(safe.includes(target))score+=100;
@@ -197,7 +197,7 @@ function drawBoard(){
    if(Number(t.progress)===-1){
     const yard=[[2,2],[11,2],[11,11],[2,11]][pos],off=[[0,0],[1,0],[0,1],[1,1]][i];
     xy=[yard[0]+off[0],yard[1]+off[1]];
-   }else if(Number(t.progress)<=51){xy=path[(start+Number(t.progress))%52]}
+   }else if(Number(t.progress)<=51){xy=path[(start-Number(t.progress)+52)%52]}
    else{const step=Number(t.progress)-51;xy=pos===0?[7,step]:pos===1?[step,7]:pos===2?[7,14-step]:[14-step,7]}
    let el=tokenNodes.get(key);
    if(!el){el=document.createElement('button');el.type='button';el.className='token '+p.color;el.dataset.token=key;tokenNodes.set(key,el);layer.append(el)}
