@@ -122,7 +122,7 @@ function chooseBotMove(){
  if(!bot||!legal.length)return null;
  const pos=Number(bot.pos),tokens=state.tokens?.[pos]||[],dice=Number(state.dice)||0;
  const opps=(state.players||[]).filter(p=>p.id!==bot.id);
- const startsAI=[0,13,26,39],safe=[0,8,13,21,26,34,39,47];
+ const startsAI=[0,13,39,26],safe=[0,8,13,21,26,34,39,47];
  let best=null,bestScore=-1e9;
  for(const idx of legal){
   const from=Number(tokens[idx]?.progress??-1),to=from<0?0:from+dice;
